@@ -1,0 +1,315 @@
+-- Visual-only Grow-A-Garden style GUI (LocalScript)
+-- Place in StarterGui (LocalScript) or StarterPlayerScripts
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- Remove previous GUI with same name (safe re-run)
+for _,v in ipairs(playerGui:GetChildren()) do
+	if v.Name == "GAGVisuals" then v:Destroy() end
+end
+
+-- Root ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "GAGVisuals"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+screenGui.DisplayOrder = 50
+
+-- Background (full)
+local bg = Instance.new("Frame")
+bg.Name = "Background"
+bg.Size = UDim2.new(1,0,1,0)
+bg.Position = UDim2.new(0,0,0,0)
+bg.BackgroundTransparency = 0
+bg.BorderSizePixel = 0
+bg.Parent = screenGui
+
+local bgGradient = Instance.new("UIGradient")
+bgGradient.Rotation = 90
+bgGradient.Color = ColorSequence.new{
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(18, 24, 36)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(45, 76, 60))
+}
+bgGradient.Parent = bg
+
+-- Subtle vignette (corner darkening)
+local vignette = Instance.new("ImageLabel")
+vignette.Name = "Vignette"
+vignette.AnchorPoint = Vector2.new(0.5,0.5)
+vignette.Position = UDim2.new(0.5,0.5,0.5,0)
+vignette.Size = UDim2.new(1.6,0,1.6,0)
+vignette.BackgroundTransparency = 1
+vignette.Image = "rbxassetid://6031075938" -- soft vignette image (ROBLOX public)
+vignette.ImageTransparency = 0.8
+vignette.Parent = bg
+
+-- Soft glowing sun/moon (decor)
+local glow = Instance.new("Frame")
+glow.Name = "Glow"
+glow.AnchorPoint = Vector2.new(0.5,0)
+glow.Size = UDim2.new(0,420,0,420)
+glow.Position = UDim2.new(0.15,0,0.05,0)
+glow.BackgroundTransparency = 1
+glow.Parent = bg
+
+local glowCircle = Instance.new("ImageLabel")
+glowCircle.Name = "GlowCircle"
+glowCircle.AnchorPoint = Vector2.new(0.5,0.5)
+glowCircle.Position = UDim2.new(0.5,0,0.5,0)
+glowCircle.Size = UDim2.new(1,0,1,0)
+glowCircle.BackgroundTransparency = 1
+glowCircle.Image = "rbxassetid://7032318653" -- soft radial gradient (fallback)
+glowCircle.ImageTransparency = 0.55
+glowCircle.Parent = glow
+
+-- Ground panel (center bottom)
+local ground = Instance.new("Frame")
+ground.Name = "Ground"
+ground.AnchorPoint = Vector2.new(0.5,1)
+ground.Position = UDim2.new(0.5,0,0.92,0)
+ground.Size = UDim2.new(0.6,0,0.22,0)
+ground.BackgroundTransparency = 0
+ground.Parent = bg
+
+local groundGrad = Instance.new("UIGradient")
+groundGrad.Rotation = 90
+groundGrad.Color = ColorSequence.new{
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(35, 70, 50)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 40, 30))
+}
+groundGrad.Parent = ground
+
+-- Pot (center)
+local pot = Instance.new("Frame")
+pot.Name = "Pot"
+pot.AnchorPoint = Vector2.new(0.5,1)
+pot.Position = UDim2.new(0.5,0,1, -45)
+pot.Size = UDim2.new(0,220,0,140)
+pot.BackgroundColor3 = Color3.fromRGB(92, 53, 28)
+pot.BorderSizePixel = 0
+pot.Parent = ground
+
+local potCorner = Instance.new("UICorner", pot)
+potCorner.CornerRadius = UDim.new(0,18)
+local potStroke = Instance.new("UIStroke", pot)
+potStroke.Thickness = 2
+potStroke.Transparency = 0.6
+
+-- Pot mouth (lighter rim)
+local rim = Instance.new("Frame")
+rim.Name = "Rim"
+rim.AnchorPoint = Vector2.new(0.5,0)
+rim.Position = UDim2.new(0.5,0,0, -8)
+rim.Size = UDim2.new(0,260,0,28)
+rim.BackgroundColor3 = Color3.fromRGB(115, 78, 45)
+rim.BorderSizePixel = 0
+rim.Parent = pot
+local rimCorner = Instance.new("UICorner", rim)
+rimCorner.CornerRadius = UDim.new(0,14)
+
+-- Soil (a small dark oval)
+local soil = Instance.new("Frame")
+soil.Name = "Soil"
+soil.AnchorPoint = Vector2.new(0.5,0)
+soil.Position = UDim2.new(0.5,0,0.05,0)
+soil.Size = UDim2.new(0,180,0,30)
+soil.BackgroundColor3 = Color3.fromRGB(40,30,25)
+soil.BorderSizePixel = 0
+soil.Parent = pot
+local soilCorner = Instance.new("UICorner", soil)
+soilCorner.CornerRadius = UDim.new(1,0)
+
+-- Plant holder (invisible) for leaves
+local plant = Instance.new("Frame")
+plant.Name = "Plant"
+plant.AnchorPoint = Vector2.new(0.5,1)
+plant.Position = UDim2.new(0.5,0,0.05,0)
+plant.Size = UDim2.new(0,1,0,1) -- invisible holder
+plant.BackgroundTransparency = 1
+plant.Parent = pot
+
+-- Helper to create a leaf (UI design)
+local function makeLeaf(name, pos, size, rotation, anchor)
+	local leaf = Instance.new("ImageLabel")
+	leaf.Name = name
+	leaf.AnchorPoint = anchor or Vector2.new(0.5,1)
+	leaf.Position = pos
+	leaf.Size = size
+	leaf.BackgroundTransparency = 1
+	-- Use a simple leaf-like image (public image id)
+	-- If this doesn't exist in older clients, the UI will still show white placeholder.
+	leaf.Image = "rbxassetid://6023426914" -- stylized leaf silhouette
+	leaf.ImageTransparency = 0
+	leaf.Rotation = rotation or 0
+	leaf.Parent = plant
+
+	-- subtle shadow
+	local shadow = Instance.new("ImageLabel")
+	shadow.Name = "Shadow"
+	shadow.AnchorPoint = Vector2.new(0.5,0.5)
+	shadow.Position = UDim2.new(0.5,0,0.5,6)
+	shadow.Size = UDim2.new(0.9,0,0.9,0)
+	shadow.BackgroundTransparency = 1
+	shadow.Image = leaf.Image
+	shadow.ImageColor3 = Color3.fromRGB(10,10,10)
+	shadow.ImageTransparency = 0.85
+	shadow.ZIndex = leaf.ZIndex - 1
+	shadow.Parent = leaf
+
+	return leaf
+end
+
+-- Create a few leaves at different positions & sizes
+local leaves = {}
+table.insert(leaves, makeLeaf("Leaf1", UDim2.new(0.5, -50, 0.5, 0), UDim2.new(0,170,0,90), -25, Vector2.new(0.6,1)))
+table.insert(leaves, makeLeaf("Leaf2", UDim2.new(0.5, 50, 0.46, 0), UDim2.new(0,150,0,80), 18, Vector2.new(0.4,1)))
+table.insert(leaves, makeLeaf("Leaf3", UDim2.new(0.5, -12, 0.2, 0), UDim2.new(0,120,0,60), -8, Vector2.new(0.5,1)))
+table.insert(leaves, makeLeaf("TopLeaf", UDim2.new(0.5,0,0, -20), UDim2.new(0,110,0,80), 0, Vector2.new(0.5,1)))
+
+-- Initial leaf scale small (simulate seedling) by adjusting SizeOffset via absolute size trick
+for i,leaf in ipairs(leaves) do
+	-- shrink them to nearly invisible
+	leaf.Size = UDim2.new(0,10,0,5)
+	leaf.ImageTransparency = 0 -- visible when grown
+end
+
+-- Growth tweens: scale leaves outward to target sizes in sequence
+local tweenInfo = TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local sequenceDelay = 0
+
+local targetSizes = {
+	UDim2.new(0,170,0,90),
+	UDim2.new(0,150,0,80),
+	UDim2.new(0,120,0,60),
+	UDim2.new(0,110,0,80),
+}
+
+for i,leaf in ipairs(leaves) do
+	local goal = {Size = targetSizes[i]}
+	local tween = TweenService:Create(leaf, TweenInfo.new(1 + i*0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out), goal)
+	delay(sequenceDelay, function() tween:Play() end)
+	sequenceDelay = sequenceDelay + 0.5
+end
+
+-- gentle swaying animation using RunService
+local swayTime = 0
+RunService:BindToRenderStep("LeafSway", Enum.RenderPriority.UI.Value, function(dt)
+	swayTime = swayTime + dt
+	for i,leaf in ipairs(leaves) do
+		local sway = math.sin(swayTime * (0.8 + i*0.2)) * (6 + i*2)
+		leaf.Rotation = (i%2==0 and 1 or -1) * sway
+		-- tiny vertical bob for liveliness
+		local yOffset = math.sin(swayTime * (1 + i*0.3)) * (2 + i)
+		leaf.Position = UDim2.new(leaf.Position.X.Scale, leaf.Position.X.Offset, leaf.Position.Y.Scale, yOffset + (i==4 and -20 or 0))
+	end
+end)
+
+-- Soft pulse glow on pot
+local pulseFrame = Instance.new("Frame")
+pulseFrame.Name = "Pulse"
+pulseFrame.AnchorPoint = Vector2.new(0.5,0.5)
+pulseFrame.Position = UDim2.new(0.5,0,0.5,0)
+pulseFrame.Size = UDim2.new(0.9,0,1.1,0)
+pulseFrame.BackgroundTransparency = 1
+pulseFrame.Parent = pot
+
+local pulseImg = Instance.new("ImageLabel")
+pulseImg.AnchorPoint = Vector2.new(0.5,0.5)
+pulseImg.Position = UDim2.new(0.5,0,0.5,0)
+pulseImg.Size = UDim2.new(1.6,0,1.6,0)
+pulseImg.BackgroundTransparency = 1
+pulseImg.Image = "rbxassetid://7032318653"
+pulseImg.ImageTransparency = 0.85
+pulseImg.Parent = pulseFrame
+
+-- pulse tween
+local pulseTweenInfo = TweenInfo.new(1.7, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
+local pulseTween = TweenService:Create(pulseImg, pulseTweenInfo, {ImageTransparency = 0.95, Size = UDim2.new(1.9,0,1.9,0)})
+pulseTween:Play()
+
+-- Floating particle orbs (UI)
+local particleFolder = Instance.new("Folder")
+particleFolder.Name = "Particles"
+particleFolder.Parent = bg
+
+local function spawnParticle()
+	local p = Instance.new("Frame")
+	p.Size = UDim2.new(0,8,0,8)
+	p.Position = UDim2.new(math.random()*0.9 + 0.05,0,1, 0)
+	p.AnchorPoint = Vector2.new(0.5,1)
+	p.BackgroundTransparency = 0
+	p.BackgroundColor3 = Color3.fromHSV(0.35 + math.random()*0.15, 0.6, 0.95)
+	p.BorderSizePixel = 0
+	p.ZIndex = 2
+	p.Parent = particleFolder
+	local corner = Instance.new("UICorner", p)
+	corner.CornerRadius = UDim.new(1,0)
+
+	local life = 5 + math.random()*4
+	local rise = math.random(160, 320)
+	local targetY = -rise
+
+	-- tween to float up and fade
+	local tinfo = TweenInfo.new(life, Enum.EasingStyle.Linear, Enum.EasingDirection.Out)
+	local goal = {Position = UDim2.new(p.Position.X.Scale, 0, 1, targetY), BackgroundTransparency = 1, Size = UDim2.new(0, 18, 0, 18)}
+	local tw = TweenService:Create(p, tinfo, goal)
+	tw:Play()
+	delay(life + 0.1, function() p:Destroy() end)
+end
+
+-- spawn particles periodically
+spawn(function()
+	while screenGui.Parent do
+		spawnParticle()
+		wait(0.25 + math.random()*0.6)
+	end
+end)
+
+-- Decorative floating leaf icons (slow drifting)
+local decoFolder = Instance.new("Folder")
+decoFolder.Name = "Decoration"
+decoFolder.Parent = bg
+
+for i=1,6 do
+	local deco = Instance.new("ImageLabel")
+	deco.Size = UDim2.new(0,60,0,36)
+	deco.AnchorPoint = Vector2.new(0.5,0.5)
+	deco.Position = UDim2.new(math.random()*0.9 + 0.05,0, math.random()*0.5 + 0.05, 0)
+	deco.BackgroundTransparency = 1
+	deco.Image = "rbxassetid://6023426914"
+	deco.ImageTransparency = 0.6
+	deco.Rotation = math.random(-30,30)
+	deco.Parent = decoFolder
+
+	-- tween drift
+	local driftTime = 12 + math.random()*10
+	local endX = 0.05 + math.random()*0.9
+	local t = TweenService:Create(deco, TweenInfo.new(driftTime, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+		{Position = UDim2.new(endX,0, deco.Position.Y.Scale, 0), Rotation = deco.Rotation + (math.random(-15,15))})
+	t:Play()
+end
+
+-- Ambient floating text (optional decorative)
+local label = Instance.new("TextLabel")
+label.Name = "Title"
+label.AnchorPoint = Vector2.new(0.5,0)
+label.Position = UDim2.new(0.5,0,0.04,0)
+label.Size = UDim2.new(0,380,0,48)
+label.BackgroundTransparency = 1
+label.Text = "Grow a Garden — Visual"
+label.Font = Enum.Font.GothamBold
+label.TextSize = 26
+label.TextColor3 = Color3.fromRGB(235,240,230)
+label.TextTransparency = 0.1
+label.Parent = bg
+
+-- gentle pulsing of title transparency
+local titleTween = TweenService:Create(label, TweenInfo.new(2.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+	{TextTransparency = 0})
+titleTween:Play()
+
+-- done: purely decorative/visual. No gameplay or input hooks.
